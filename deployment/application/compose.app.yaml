@@ -1,0 +1,84 @@
+services:
+  # One-shot TypeORM migration. Run explicitly before starting app services.
+  backend-migrate:
+    image: ankit42098/devsync-backend-migrate:sha-46986102dd729ae0fcc4950c74af4ddda67e118f-41198550343-1
+    profiles:
+      - migration
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      DB_URL: ${DB_URL:?Set DB_URL}
+      NODE_EXTRA_CA_CERTS: /etc/ssl/certs/rds-global-bundle.pem
+    volumes:
+      - ./certs/global-bundle.pem:/etc/ssl/certs/rds-global-bundle.pem:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Existing NestJS backend image. Application source/image remains unchanged.
+  backend:
+    image: ankit42098/devsync-main:sha-46986102dd729ae0fcc4950c74af4ddda67e118f-41198550343-1
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      DB_URL: ${DB_URL:?Set DB_URL}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@${DB_PRIVATE_IP:?Set DB_PRIVATE_IP}:6379
+      CHAT_SERVICE_URL: http://chat:4000
+      NODE_EXTRA_CA_CERTS: /etc/ssl/certs/rds-global-bundle.pem
+      FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      JWT_EXPIRES_IN_HOURS: ${JWT_EXPIRES_IN_HOURS:-24}
+      JWT_REFRESH_EXPIRES_IN_DAYS: ${JWT_REFRESH_EXPIRES_IN_DAYS:-7}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      ELASTIC_EMAIL_API_KEY: ${ELASTIC_EMAIL_API_KEY:-}
+      ELASTIC_EMAIL_FROM: ${ELASTIC_EMAIL_FROM:-}
+      PUBLIC_FRONTEND_URL: ${PUBLIC_FRONTEND_URL:?Set PUBLIC_FRONTEND_URL}
+    volumes:
+      - ./certs/global-bundle.pem:/etc/ssl/certs/rds-global-bundle.pem:ro
+    expose:
+      - "5000"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Existing WebSocket/chat image. MongoDB and Redis are on the database EC2.
+  chat:
+    image: ankit42098/devsync-chat:sha-774e1cb4326affa1983cb354042501e99e1f8c10-41198535485-1
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD}@${DB_PRIVATE_IP:?Set DB_PRIVATE_IP}:27017/devsync_chat?authSource=admin
+      FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL}
+      MAIN_SERVICE_URL: http://backend:5000
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@${DB_PRIVATE_IP:?Set DB_PRIVATE_IP}:6379
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+    expose:
+      - "4000"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Existing Nginx frontend/reverse-proxy image.
+  frontend:
+    image: ankit42098/devsync-frontend:sha-95c8b276bd3f2526d3ac8a8cbbaa59c389c6a880-41198514458-1
+    restart: "no"
+    ports:
+      - "8080:8080"
+    depends_on:
+      - backend
+      - chat
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
