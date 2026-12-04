@@ -2,9 +2,9 @@ locals {
   ecs_name = "${var.project_name}-${var.environment}"
 
   # The app containers use Service Connect aliases for internal dependencies.
-  redis_url = "redis://:${urlencode(var.app_environment["REDIS_PASSWORD"])}@redis:6379"
-  mongo_uri = "mongodb://${urlencode(var.app_environment["MONGO_ROOT_USERNAME"])}:${urlencode(var.app_environment["MONGO_ROOT_PASSWORD"])}@mongodb:27017/devsync_chat?authSource=admin"
-  postgres_url = "postgresql://${urlencode(var.app_environment["POSTGRES_USER"])}:${urlencode(var.app_environment["POSTGRES_PASSWORD"])}@postgres:5432/${var.app_environment["POSTGRES_DB"]}"
+  redis_url = "redis://:${urlencode(var.app_environment["REDIS_PASSWORD"])}@redis.${local.ecs_name}.internal:6379"
+  mongo_uri = "mongodb://${urlencode(var.app_environment["MONGO_ROOT_USERNAME"])}:${urlencode(var.app_environment["MONGO_ROOT_PASSWORD"])}@mongodb.${local.ecs_name}.internal:27017/devsync_chat?authSource=admin"
+  postgres_url = "postgresql://${urlencode(var.app_environment["POSTGRES_USER"])}:${urlencode(var.app_environment["POSTGRES_PASSWORD"])}@postgres.${local.ecs_name}.internal:5432/${var.app_environment["POSTGRES_DB"]}"
 
   # The standalone migration task is not launched as an ECS service, so it
   # uses the private Cloud Map DNS record rather than a Service Connect alias.
@@ -188,8 +188,8 @@ resource "aws_ecs_task_definition" "backend" {
   family                   = "${local.ecs_name}-backend"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
-  cpu                      = "512"
-  memory                   = "1024"
+  cpu                      = "1024"
+  memory                   = "2048"
   execution_role_arn       = aws_iam_role.ecs_task_execution.arn
 
   runtime_platform {
@@ -229,8 +229,8 @@ resource "aws_ecs_task_definition" "chat" {
   family                   = "${local.ecs_name}-chat"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
-  cpu                      = "256"
-  memory                   = "512"
+  cpu                      = "512"
+  memory                   = "1024"
   execution_role_arn       = aws_iam_role.ecs_task_execution.arn
 
   runtime_platform {
@@ -270,8 +270,8 @@ resource "aws_ecs_task_definition" "frontend" {
   family                   = "${local.ecs_name}-frontend"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
-  cpu                      = "256"
-  memory                   = "512"
+  cpu                      = "512"
+  memory                   = "1024"
   execution_role_arn       = aws_iam_role.ecs_task_execution.arn
 
   runtime_platform {
@@ -539,21 +539,6 @@ resource "aws_ecs_service" "postgres" {
     registry_arn = aws_service_discovery_service.postgres.arn
   }
 
-  service_connect_configuration {
-    enabled   = true
-    namespace = aws_service_discovery_http_namespace.main.arn
-
-    service {
-      port_name      = "postgres"
-      discovery_name = "postgres"
-
-      client_alias {
-        port     = 5432
-        dns_name = "postgres"
-      }
-    }
-  }
-
   deployment_minimum_healthy_percent = 0
   deployment_maximum_percent         = 200
   wait_for_steady_state               = true
@@ -581,21 +566,6 @@ resource "aws_ecs_service" "mongodb" {
     registry_arn = aws_service_discovery_service.mongodb.arn
   }
 
-  service_connect_configuration {
-    enabled   = true
-    namespace = aws_service_discovery_http_namespace.main.arn
-
-    service {
-      port_name      = "mongodb"
-      discovery_name = "mongodb"
-
-      client_alias {
-        port     = 27017
-        dns_name = "mongodb"
-      }
-    }
-  }
-
   deployment_minimum_healthy_percent = 0
   deployment_maximum_percent         = 200
   wait_for_steady_state               = true
@@ -621,21 +591,6 @@ resource "aws_ecs_service" "redis" {
 
   service_registries {
     registry_arn = aws_service_discovery_service.redis.arn
-  }
-
-  service_connect_configuration {
-    enabled   = true
-    namespace = aws_service_discovery_http_namespace.main.arn
-
-    service {
-      port_name      = "redis"
-      discovery_name = "redis"
-
-      client_alias {
-        port     = 6379
-        dns_name = "redis"
-      }
-    }
   }
 
   deployment_minimum_healthy_percent = 0
