@@ -152,7 +152,7 @@ resource "aws_security_group" "alb" {
 
 resource "aws_security_group" "tasks" {
   name        = "${local.common_name}-tasks-sg"
-  description = "Allow application traffic only from the ALB security group."
+  description = "Allow frontend traffic from the ALB and private traffic between Fargate tasks."
   vpc_id      = aws_vpc.main.id
 
   # ALB can reach only the frontend listener port.
