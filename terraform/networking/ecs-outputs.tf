@@ -68,12 +68,3 @@ output "migration_task_definition_arn" {
   value       = aws_ecs_task_definition.migration.arn
 }
 
-output "private_subnet_ids" {
-  description = "Private subnet IDs for Fargate tasks."
-  value       = [for az in local.availability_zones : aws_subnet.private[az].id]
-}
-
-output "ecs_tasks_security_group_id" {
-  description = "Security group attached to all Fargate tasks."
-  value       = aws_security_group.tasks.id
-}
