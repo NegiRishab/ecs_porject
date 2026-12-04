@@ -177,8 +177,8 @@ resource "aws_security_group" "tasks" {
       description     = "Internal ECS task communication on port ${ingress.value}"
       from_port       = ingress.value
       to_port         = ingress.value
-      protocol        = "tcp"
-      security_groups = [aws_security_group.tasks.id]
+      protocol = "tcp"
+      self     = true
     }
   }
 
