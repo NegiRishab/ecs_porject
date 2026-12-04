@@ -10,12 +10,6 @@ private_subnet_cidrs = ["10.30.11.0/24", "10.30.12.0/24"]
 # Keep empty until the verified ALB-to-container ports are configured.
 task_ingress_rules = {}
 
-# Supply ARNs of pre-created SSM Parameter Store SecureString parameters.
-# Do not put secret values in this file.
-backend_secret_parameter_arns = {}
-chat_secret_parameter_arns = {}
-migration_secret_parameter_arns = {}
-
 tags = {
   ProjectOwner = "learning"
 }
