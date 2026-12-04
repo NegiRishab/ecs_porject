@@ -1,7 +1,7 @@
 locals {
   ecs_name = "${var.project_name}-${var.environment}"
 
-  # The app containers use Service Connect aliases for internal dependencies.
+  # Backend and chat use Service Connect aliases; database endpoints use private Cloud Map DNS.
   redis_url = "redis://:${urlencode(var.app_environment["REDIS_PASSWORD"])}@redis.${local.ecs_name}.internal:6379"
   mongo_uri = "mongodb://${urlencode(var.app_environment["MONGO_ROOT_USERNAME"])}:${urlencode(var.app_environment["MONGO_ROOT_PASSWORD"])}@mongodb.${local.ecs_name}.internal:27017/devsync_chat?authSource=admin"
   postgres_url = "postgresql://${urlencode(var.app_environment["POSTGRES_USER"])}:${urlencode(var.app_environment["POSTGRES_PASSWORD"])}@postgres.${local.ecs_name}.internal:5432/${var.app_environment["POSTGRES_DB"]}"
@@ -212,6 +212,16 @@ resource "aws_ecs_task_definition" "backend" {
       name  = name
       value = value
     }]
+    healthCheck = {
+      command = [
+        "CMD-SHELL",
+        "node -e 'const s=require(\"net\").connect(5000,\"127.0.0.1\",()=>{s.end();process.exit(0)});s.on(\"error\",()=>process.exit(1));'"
+      ]
+      interval    = 30
+      timeout     = 5
+      retries     = 3
+      startPeriod = 60
+    }
     logConfiguration = {
       logDriver = "awslogs"
       options = {
@@ -253,6 +263,16 @@ resource "aws_ecs_task_definition" "chat" {
       name  = name
       value = value
     }]
+    healthCheck = {
+      command = [
+        "CMD-SHELL",
+        "node -e 'const s=require(\"net\").connect(4000,\"127.0.0.1\",()=>{s.end();process.exit(0)});s.on(\"error\",()=>process.exit(1));'"
+      ]
+      interval    = 30
+      timeout     = 5
+      retries     = 3
+      startPeriod = 60
+    }
     logConfiguration = {
       logDriver = "awslogs"
       options = {
