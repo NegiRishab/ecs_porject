@@ -42,11 +42,11 @@ Terraform state and ECS task definitions contain the supplied values in plaintex
 
 ## Deployment order
 
-1. Review and apply the Terraform plan to create the cluster, task definitions, Fargate services, Service Connect, Cloud Map, ALB listener and target group.
-2. Wait until the PostgreSQL, MongoDB and Redis services are running and healthy.
+1. Keep `enable_application_services = false` in `terraform.tfvars`, then review and apply the Terraform plan. This creates the cluster, database services, app task definitions, Service Connect, Cloud Map and ALB, but leaves backend, chat and frontend at desired count 0.
+2. Wait until PostgreSQL, MongoDB and Redis are running and healthy.
 3. Run the migration task once. It uses the private Cloud Map DNS name `postgres.devsync-ecs-practice.internal`.
-4. Check the backend, chat and frontend services in the ECS console.
-5. Open the `frontend_url` Terraform output to test the application.
+4. After the migration exits with code 0, change `enable_application_services = true` in `terraform.tfvars` and run `terraform apply` again. This starts backend, chat and frontend.
+5. Check all six ECS services in the console and open the `frontend_url` Terraform output to test the application.
 
 Example migration command (run from the AWS CLI after Terraform has been applied; substitute the output values):
 
@@ -66,14 +66,15 @@ Wait for the task to stop and inspect its exit code and CloudWatch log stream. A
 - [x] Existing VPC, public/private subnets, IGW, NAT Gateway and ALB foundation retained
 - [x] ECS cluster and task execution role
 - [x] Task definitions for frontend, backend, chat, PostgreSQL, MongoDB, Redis and migration
-- [x] Fargate services for all six long-running workloads
+- [x] Fargate service definitions for all six long-running workloads (application services are gated until migration)
 - [x] Service Connect aliases for internal service communication
 - [x] Private Cloud Map DNS registration for database services
 - [x] ALB listener and frontend IP target group
 - [x] CloudWatch log groups for all workloads
 - [ ] Review Terraform plan locally
-- [ ] Apply Terraform and verify all six services
-- [ ] Run the migration task and validate the application
+- [ ] Apply Terraform with application services disabled; verify the three database services
+- [ ] Run the migration task and verify exit code 0
+- [ ] Enable application services, apply again and validate the complete application
 
 ## Region and cost
 
