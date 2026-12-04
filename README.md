@@ -1,48 +1,41 @@
 # DevSync on Amazon ECS Fargate
 
-A hands-on AWS learning project to understand how Amazon ECS with AWS Fargate runs containerized applications without managing EC2 worker instances.
+A hands-on AWS learning project that deploys the existing DevSync containers on Amazon ECS with AWS Fargate.
 
 ## Learning goals
 
-- Compare ECS Fargate with self-managed EC2 and Docker Compose.
-- Understand VPC networking, task ENIs, security groups, private subnets, NAT, and load balancing.
-- Create the network foundation with Terraform.
-- Create ECS cluster, IAM roles, task definitions, and Fargate services manually in the AWS Console.
-- Deploy the existing DevSync container images without changing application code or rebuilding images.
-- Learn service health, scaling, deployments, logs, and troubleshooting.
+- Understand ECS clusters, task definitions, tasks, services and Fargate.
+- Understand task ENIs, private subnets, security groups, NAT and ALB routing.
+- Deploy existing immutable application images without changing application code or rebuilding images.
+- Learn Service Connect, CloudWatch logs, health checks, scaling and troubleshooting.
 
-## Architecture approach
+## Architecture
 
-Terraform will provision the networking foundation and Application Load Balancer. ECS resources will be created manually in the AWS Console for learning purposes.
+Terraform manages the networking foundation and ECS infrastructure in the same root module at `terraform/networking`.
 
-Planned foundation:
-
-- VPC across two Availability Zones
+- VPC `10.30.0.0/16` across two Availability Zones
 - Two public and two private subnets
-- Internet Gateway and route tables
-- One NAT Gateway for this practice environment (cost-saving, but not highly available)
-- ALB security group and ECS task security group
+- Internet Gateway, route tables and one NAT Gateway for this practice environment
 - Internet-facing Application Load Balancer
+- ECS Fargate tasks in private subnets (no public IPs)
+- ECS Service Connect for internal backend/chat communication
+- MongoDB and Redis remain on the separate database EC2
+- PostgreSQL remains on Amazon RDS
 
-Manual ECS work:
+The single NAT Gateway is a cost-saving practice design, not a highly available production design.
 
-- ECS cluster
-- Task execution IAM role and task role (only required permissions)
-- Task definitions using Fargate and `awsvpc`
-- Fargate services in private subnets
-- ALB target groups and listeners after container ports and health checks are verified
+## Application workloads
 
-## Application containers
+Existing pinned Docker Hub images are reused:
 
-Existing images to reuse:
-
-- `ankit42098/devsync-main` — backend
-- `ankit42098/devsync-chat` — chat/WebSocket service
-- `ankit42098/devsync-frontend` — frontend
+- `ankit42098/devsync-main` — backend (TCP 5000)
+- `ankit42098/devsync-chat` — chat/WebSocket (TCP 4000)
+- `ankit42098/devsync-frontend` — Nginx frontend (TCP 8080)
+- `ankit42098/devsync-backend-migrate` — one-shot TypeORM migration
 
 No application source-code changes or image rebuilds are planned.
 
-## Repository layout
+## Terraform layout
 
 ```text
 terraform/
@@ -52,27 +45,33 @@ terraform/
     main.tf
     outputs.tf
     terraform.tfvars.example
-    .gitignore
+    ecs.tf
+    ecs-variables.tf
+    ecs-outputs.tf
 ```
 
-## Current status
+The networking directory is the Terraform root module. It owns the VPC/ALB and ECS resources together so the ECS resources can reference the network IDs directly and share one state.
 
-- [x] Repository created
-- [ ] Verify existing AWS resources and account/region state
-- [ ] Confirm application container ports and health-check paths
-- [ ] Build and validate Terraform networking foundation
-- [ ] Apply VPC, subnets, routes, NAT, security groups, and ALB
-- [ ] Create ECS cluster and IAM roles in the Console
-- [ ] Register task definitions and deploy Fargate services
-- [ ] Connect services to ALB and test the application
-- [ ] Practice scaling, deployments, logs, and troubleshooting
+## Current build status
 
-## Region and cost notes
+- [x] Terraform networking foundation created and applied
+- [x] ECS cluster and task execution role defined in Terraform
+- [x] CloudWatch log groups and Service Connect namespace defined
+- [x] Backend, chat, frontend and migration task definitions defined
+- [ ] Configure SecureString parameter ARNs for application secrets
+- [ ] Confirm frontend Nginx proxy routes and application health-check paths
+- [ ] Add ALB target groups/listener rules and Fargate ECS services
+- [ ] Add database EC2 and RDS ingress rules from the ECS task security group
+- [ ] Run migration task and validate the complete application
+- [ ] Practice scaling, deployments, logs and troubleshooting
 
-The practice region is `ap-southeast-2` (Sydney). AWS resources such as NAT Gateway and ALB incur charges while provisioned. Use the project only when needed and destroy resources when finished. A single NAT Gateway reduces cost but is not a highly available production design.
+## Secrets and state
 
-## Important safety rules
+- Never commit real `.env` files, credentials, private keys or Terraform state.
+- Task definitions accept references to existing SSM Parameter Store `SecureString` parameters; secret values are not placed in the Terraform source.
+- Terraform state can contain sensitive infrastructure metadata. Keep it private and use encrypted remote state before collaborating or storing it centrally.
+- The execution role receives read permission only for the parameter ARNs supplied to the module.
 
-- Never commit `.env`, credentials, private keys, or Terraform state files.
-- Keep database services outside the first Fargate migration until their current state and connectivity are verified.
-- Verify actual container ports and health-check endpoints before creating target groups or ECS services.
+## Region and cost
+
+The practice region is `ap-southeast-2` (Sydney). NAT Gateway, ALB, Fargate tasks, CloudWatch logs and other AWS resources can incur charges. Destroy or stop resources when not using the environment, while preserving any resources/data you still need.
