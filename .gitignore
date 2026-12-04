@@ -12,6 +12,5 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 .env
+.env.*
 *.env
-*.env.*
-/deployment/application
