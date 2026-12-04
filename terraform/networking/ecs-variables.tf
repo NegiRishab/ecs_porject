@@ -23,22 +23,23 @@ variable "migration_image" {
 }
 
 variable "app_environment" {
-  description = "DevSync runtime settings. Values are stored in Terraform state and ECS task definitions."
+  description = "DevSync runtime settings and disposable database credentials. Stored in Terraform state and ECS task definitions."
   type        = map(string)
   sensitive   = true
 
   validation {
     condition = alltrue([
       for key in [
-        "DB_URL",
-        "DB_PRIVATE_IP",
+        "POSTGRES_DB",
+        "POSTGRES_USER",
+        "POSTGRES_PASSWORD",
         "REDIS_PASSWORD",
         "MONGO_ROOT_USERNAME",
         "MONGO_ROOT_PASSWORD",
         "JWT_SECRET"
       ] : contains(keys(var.app_environment), key)
     ])
-    error_message = "app_environment must include DB_URL, DB_PRIVATE_IP, REDIS_PASSWORD, MONGO_ROOT_USERNAME, MONGO_ROOT_PASSWORD and JWT_SECRET."
+    error_message = "app_environment must include POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, REDIS_PASSWORD, MONGO_ROOT_USERNAME, MONGO_ROOT_PASSWORD and JWT_SECRET."
   }
 }
 
