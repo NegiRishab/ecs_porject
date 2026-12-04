@@ -45,12 +45,16 @@ variable "private_subnet_cidrs" {
 }
 
 variable "task_ingress_rules" {
-  description = "Optional container ports allowed from the ALB security group. Keep empty until application ports are verified."
+  description = "Container ports allowed from the ALB security group."
   type = map(object({
     port     = number
     protocol = optional(string, "tcp")
   }))
-  default = {}
+  default = {
+    frontend = {
+      port = 8080
+    }
+  }
 }
 
 variable "tags" {
