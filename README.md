@@ -14,7 +14,7 @@ A hands-on AWS learning project that runs the existing DevSync application and i
 
 ## Important learning-only storage warning
 
-PostgreSQL, MongoDB and Redis run inside Fargate tasks for this exercise. No EBS or EFS volume is attached. Their data is stored in the task's temporary storage and can be lost when a task is replaced or redeployed. Redis is deliberately configured without persistence. Frontend, backend and chat use Service Connect; the database services use private Cloud Map DNS to keep their task sizes smaller.
+PostgreSQL, MongoDB and Redis run inside Fargate tasks for this exercise. No EBS or EFS volume is attached. Their data is stored in the task's temporary storage and can be lost when a task is replaced or redeployed. Redis is deliberately configured without persistence. Frontend, backend and chat use Service Connect; the database services use private Cloud Map DNS to keep their task sizes smaller. The app task sizes include headroom for the Service Connect proxy sidecar.
 
 This is a disposable learning environment, not a production database architecture. Do not put important data into these containers.
 
