@@ -1,11 +1,42 @@
 locals {
   ecs_name = "${var.project_name}-${var.environment}"
 
-  all_app_secret_arns = distinct(concat(
-    values(var.backend_secret_parameter_arns),
-    values(var.chat_secret_parameter_arns),
-    values(var.migration_secret_parameter_arns)
-  ))
+  # Read the ignored local .env file. Lines beginning with # and blank lines
+  # are ignored. Values may contain additional '=' characters.
+  env_file_lines = split("\n", file("${path.module}/.env"))
+
+  env_file_values = {
+    for line in local.env_file_lines :
+    trimspace(regex("^([^#=][^=]*)=(.*)$", trimspace(line))[0]) =>
+    trimspace(regex("^([^#=][^=]*)=(.*)$", trimspace(line))[1])
+    if can(regex("^([^#=][^=]*)=(.*)$", trimspace(line)))
+  }
+
+  # Compose previously assembled these connection strings from component
+  # variables. Build the same final values for ECS.
+  devsync_secret_values = merge(local.env_file_values, {
+    REDIS_URL = "redis://:${local.env_file_values["REDIS_PASSWORD"]}@${local.env_file_values["DB_PRIVATE_IP"]}:6379"
+    MONGO_URI = "mongodb://${local.env_file_values["MONGO_ROOT_USERNAME"]}:${local.env_file_values["MONGO_ROOT_PASSWORD"]}@${local.env_file_values["DB_PRIVATE_IP"]}:27017/devsync_chat?authSource=admin"
+
+    # The ALB DNS name is Terraform-managed and can change if the ALB is replaced.
+    FRONTEND_URL        = "http://${aws_lb.main.dns_name}"
+    PUBLIC_FRONTEND_URL = "http://${aws_lb.main.dns_name}"
+  })
+}
+
+resource "aws_secretsmanager_secret" "devsync" {
+  name                    = "devsync"
+  description             = "DevSync application environment configuration managed by Terraform."
+  recovery_window_in_days = 7
+
+  tags = {
+    Name = "devsync"
+  }
+}
+
+resource "aws_secretsmanager_secret_version" "devsync" {
+  secret_id     = aws_secretsmanager_secret.devsync.id
+  secret_string = jsonencode(local.devsync_secret_values)
 }
 
 resource "aws_ecs_cluster" "main" {
@@ -45,18 +76,16 @@ resource "aws_iam_role_policy_attachment" "ecs_task_execution_managed" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
-resource "aws_iam_role_policy" "ecs_read_app_parameters" {
-  count = length(local.all_app_secret_arns) > 0 ? 1 : 0
-
-  name = "${local.ecs_name}-read-app-parameters"
+resource "aws_iam_role_policy" "ecs_read_devsync_secret" {
+  name = "${local.ecs_name}-read-devsync-secret"
   role = aws_iam_role.ecs_task_execution.id
 
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect   = "Allow"
-      Action   = ["ssm:GetParameters"]
-      Resource = local.all_app_secret_arns
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = aws_secretsmanager_secret.devsync.arn
     }]
   })
 }
@@ -113,18 +142,25 @@ resource "aws_ecs_task_definition" "backend" {
     environment = [
       { name = "NODE_ENV", value = "production" },
       { name = "PORT", value = "5000" },
-      { name = "CHAT_SERVICE_URL", value = "http://chat:4000" },
-      { name = "FRONTEND_URL", value = "http://${aws_lb.main.dns_name}" },
-      { name = "PUBLIC_FRONTEND_URL", value = "http://${aws_lb.main.dns_name}" },
-      { name = "JWT_EXPIRES_IN_HOURS", value = "24" },
-      { name = "JWT_REFRESH_EXPIRES_IN_DAYS", value = "7" },
-      { name = "CLOUDINARY_CLOUD_NAME", value = var.cloudinary_cloud_name },
-      { name = "ELASTIC_EMAIL_FROM", value = var.elastic_email_from }
+      { name = "CHAT_SERVICE_URL", value = "http://chat:4000" }
     ]
     secrets = [
-      for key, value in var.backend_secret_parameter_arns : {
+      for key in [
+        "DB_URL",
+        "REDIS_URL",
+        "FRONTEND_URL",
+        "PUBLIC_FRONTEND_URL",
+        "JWT_SECRET",
+        "JWT_EXPIRES_IN_HOURS",
+        "JWT_REFRESH_EXPIRES_IN_DAYS",
+        "CLOUDINARY_CLOUD_NAME",
+        "CLOUDINARY_API_KEY",
+        "CLOUDINARY_API_SECRET",
+        "ELASTIC_EMAIL_API_KEY",
+        "ELASTIC_EMAIL_FROM"
+      ] : {
         name      = key
-        valueFrom = value
+        valueFrom = "${aws_secretsmanager_secret.devsync.arn}:${key}::"
       }
     ]
     logConfiguration = {
@@ -139,7 +175,8 @@ resource "aws_ecs_task_definition" "backend" {
 
   depends_on = [
     aws_iam_role_policy_attachment.ecs_task_execution_managed,
-    aws_iam_role_policy.ecs_read_app_parameters
+    aws_iam_role_policy.ecs_read_devsync_secret,
+    aws_secretsmanager_secret_version.devsync
   ]
 }
 
@@ -170,13 +207,17 @@ resource "aws_ecs_task_definition" "chat" {
     environment = [
       { name = "NODE_ENV", value = "production" },
       { name = "PORT", value = "4000" },
-      { name = "FRONTEND_URL", value = "http://${aws_lb.main.dns_name}" },
       { name = "MAIN_SERVICE_URL", value = "http://backend:5000" }
     ]
     secrets = [
-      for key, value in var.chat_secret_parameter_arns : {
+      for key in [
+        "MONGO_URI",
+        "FRONTEND_URL",
+        "REDIS_URL",
+        "JWT_SECRET"
+      ] : {
         name      = key
-        valueFrom = value
+        valueFrom = "${aws_secretsmanager_secret.devsync.arn}:${key}::"
       }
     ]
     logConfiguration = {
@@ -191,7 +232,8 @@ resource "aws_ecs_task_definition" "chat" {
 
   depends_on = [
     aws_iam_role_policy_attachment.ecs_task_execution_managed,
-    aws_iam_role_policy.ecs_read_app_parameters
+    aws_iam_role_policy.ecs_read_devsync_secret,
+    aws_secretsmanager_secret_version.devsync
   ]
 }
 
@@ -229,10 +271,7 @@ resource "aws_ecs_task_definition" "frontend" {
     }
   }])
 
-  depends_on = [
-    aws_iam_role_policy_attachment.ecs_task_execution_managed,
-    aws_iam_role_policy.ecs_read_app_parameters
-  ]
+  depends_on = [aws_iam_role_policy_attachment.ecs_task_execution_managed]
 }
 
 resource "aws_ecs_task_definition" "migration" {
@@ -256,9 +295,9 @@ resource "aws_ecs_task_definition" "migration" {
       { name = "NODE_ENV", value = "production" }
     ]
     secrets = [
-      for key, value in var.migration_secret_parameter_arns : {
-        name      = key
-        valueFrom = value
+      {
+        name      = "DB_URL"
+        valueFrom = "${aws_secretsmanager_secret.devsync.arn}:DB_URL::"
       }
     ]
     logConfiguration = {
@@ -271,5 +310,9 @@ resource "aws_ecs_task_definition" "migration" {
     }
   }])
 
-  depends_on = [aws_iam_role_policy_attachment.ecs_task_execution_managed]
+  depends_on = [
+    aws_iam_role_policy_attachment.ecs_task_execution_managed,
+    aws_iam_role_policy.ecs_read_devsync_secret,
+    aws_secretsmanager_secret_version.devsync
+  ]
 }
