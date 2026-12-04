@@ -7,8 +7,24 @@ vpc_cidr = "10.30.0.0/16"
 public_subnet_cidrs  = ["10.30.1.0/24", "10.30.2.0/24"]
 private_subnet_cidrs = ["10.30.11.0/24", "10.30.12.0/24"]
 
-# Keep empty until the verified ALB-to-container ports are configured.
-task_ingress_rules = {}
+# Put your existing real application values here.
+# This file is ignored by Git. Terraform stores values in terraform.tfstate
+# and ECS task definitions as plain environment variables.
+app_environment = {
+  DB_URL                    = "postgresql://USER:PASSWORD@RDS-ENDPOINT:5432/devsync"
+  DB_PRIVATE_IP             = "10.30.10.10"
+  REDIS_PASSWORD            = "REPLACE_WITH_REDIS_PASSWORD"
+  MONGO_ROOT_USERNAME       = "REPLACE_WITH_MONGO_USERNAME"
+  MONGO_ROOT_PASSWORD       = "REPLACE_WITH_MONGO_PASSWORD"
+  JWT_SECRET                = "REPLACE_WITH_JWT_SECRET"
+  JWT_EXPIRES_IN_HOURS      = "24"
+  JWT_REFRESH_EXPIRES_IN_DAYS = "7"
+  CLOUDINARY_CLOUD_NAME     = ""
+  CLOUDINARY_API_KEY        = ""
+  CLOUDINARY_API_SECRET     = ""
+  ELASTIC_EMAIL_API_KEY     = ""
+  ELASTIC_EMAIL_FROM        = ""
+}
 
 tags = {
   ProjectOwner = "learning"

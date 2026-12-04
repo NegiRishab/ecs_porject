@@ -22,6 +22,26 @@ variable "migration_image" {
   default     = "ankit42098/devsync-backend-migrate:sha-46986102dd729ae0fcc4950c74af4ddda67e118f-41198550343-1"
 }
 
+variable "app_environment" {
+  description = "DevSync runtime settings. Values are stored in Terraform state and ECS task definitions."
+  type        = map(string)
+  sensitive   = true
+
+  validation {
+    condition = alltrue([
+      for key in [
+        "DB_URL",
+        "DB_PRIVATE_IP",
+        "REDIS_PASSWORD",
+        "MONGO_ROOT_USERNAME",
+        "MONGO_ROOT_PASSWORD",
+        "JWT_SECRET"
+      ] : contains(keys(var.app_environment), key)
+    ])
+    error_message = "app_environment must include DB_URL, DB_PRIVATE_IP, REDIS_PASSWORD, MONGO_ROOT_USERNAME, MONGO_ROOT_PASSWORD and JWT_SECRET."
+  }
+}
+
 variable "log_retention_days" {
   description = "CloudWatch log retention period."
   type        = number
