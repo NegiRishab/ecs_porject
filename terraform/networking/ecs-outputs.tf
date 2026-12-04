@@ -13,6 +13,11 @@ output "ecs_task_execution_role_arn" {
   value       = aws_iam_role.ecs_task_execution.arn
 }
 
+output "devsync_secret_arn" {
+  description = "ARN of the Terraform-managed DevSync Secrets Manager secret."
+  value       = aws_secretsmanager_secret.devsync.arn
+}
+
 output "service_connect_namespace" {
   description = "Cloud Map HTTP namespace used by ECS Service Connect."
   value       = aws_service_discovery_http_namespace.main.name
