@@ -142,7 +142,8 @@ resource "aws_ecs_task_definition" "backend" {
     environment = [
       { name = "NODE_ENV", value = "production" },
       { name = "PORT", value = "5000" },
-      { name = "CHAT_SERVICE_URL", value = "http://chat:4000" }
+      { name = "CHAT_SERVICE_URL", value = "http://chat:4000" },
+      { name = "NODE_EXTRA_CA_CERTS", value = "/etc/ssl/certs/rds-global-bundle.pem" }
     ]
     secrets = [
       for key in [
@@ -292,7 +293,8 @@ resource "aws_ecs_task_definition" "migration" {
     image     = var.migration_image
     essential = true
     environment = [
-      { name = "NODE_ENV", value = "production" }
+      { name = "NODE_ENV", value = "production" },
+      { name = "NODE_EXTRA_CA_CERTS", value = "/etc/ssl/certs/rds-global-bundle.pem" }
     ]
     secrets = [
       {
