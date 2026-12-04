@@ -214,8 +214,10 @@ resource "aws_ecs_task_definition" "backend" {
     }]
     healthCheck = {
       command = [
-        "CMD-SHELL",
-        "node -e 'const s=require(\"net\").connect(5000,\"127.0.0.1\",()=>{s.end();process.exit(0)});s.on(\"error\",()=>process.exit(1));'"
+        "CMD",
+        "node",
+        "-e",
+        "const s=require('net').connect(5000,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));"
       ]
       interval    = 30
       timeout     = 5
@@ -265,8 +267,10 @@ resource "aws_ecs_task_definition" "chat" {
     }]
     healthCheck = {
       command = [
-        "CMD-SHELL",
-        "node -e 'const s=require(\"net\").connect(4000,\"127.0.0.1\",()=>{s.end();process.exit(0)});s.on(\"error\",()=>process.exit(1));'"
+        "CMD",
+        "node",
+        "-e",
+        "const s=require('net').connect(4000,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));"
       ]
       interval    = 30
       timeout     = 5
