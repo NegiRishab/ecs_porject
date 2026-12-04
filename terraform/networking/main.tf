@@ -155,6 +155,7 @@ resource "aws_security_group" "tasks" {
   description = "Allow application traffic only from the ALB security group."
   vpc_id      = aws_vpc.main.id
 
+  # ALB can reach only the frontend listener port.
   dynamic "ingress" {
     for_each = var.task_ingress_rules
 
@@ -164,6 +165,20 @@ resource "aws_security_group" "tasks" {
       to_port         = ingress.value.port
       protocol        = ingress.value.protocol
       security_groups = [aws_security_group.alb.id]
+    }
+  }
+
+  # Tasks sharing this security group can reach each other on application
+  # and database ports. No database port is exposed directly to the internet.
+  dynamic "ingress" {
+    for_each = toset([4000, 5000, 5432, 6379, 27017])
+
+    content {
+      description     = "Internal ECS task communication on port ${ingress.value}"
+      from_port       = ingress.value
+      to_port         = ingress.value
+      protocol        = "tcp"
+      security_groups = [aws_security_group.tasks.id]
     }
   }
 
