@@ -537,7 +537,6 @@ resource "aws_ecs_service" "postgres" {
 
   service_registries {
     registry_arn = aws_service_discovery_service.postgres.arn
-    port         = 5432
   }
 
   service_connect_configuration {
@@ -557,6 +556,7 @@ resource "aws_ecs_service" "postgres" {
 
   deployment_minimum_healthy_percent = 0
   deployment_maximum_percent         = 200
+  wait_for_steady_state               = true
   depends_on = [
     aws_iam_role_policy_attachment.ecs_task_execution_managed,
     aws_service_discovery_service.postgres
@@ -579,7 +579,6 @@ resource "aws_ecs_service" "mongodb" {
 
   service_registries {
     registry_arn = aws_service_discovery_service.mongodb.arn
-    port         = 27017
   }
 
   service_connect_configuration {
@@ -599,6 +598,7 @@ resource "aws_ecs_service" "mongodb" {
 
   deployment_minimum_healthy_percent = 0
   deployment_maximum_percent         = 200
+  wait_for_steady_state               = true
   depends_on = [
     aws_iam_role_policy_attachment.ecs_task_execution_managed,
     aws_service_discovery_service.mongodb
@@ -621,7 +621,6 @@ resource "aws_ecs_service" "redis" {
 
   service_registries {
     registry_arn = aws_service_discovery_service.redis.arn
-    port         = 6379
   }
 
   service_connect_configuration {
@@ -641,6 +640,7 @@ resource "aws_ecs_service" "redis" {
 
   deployment_minimum_healthy_percent = 0
   deployment_maximum_percent         = 200
+  wait_for_steady_state               = true
   depends_on = [
     aws_iam_role_policy_attachment.ecs_task_execution_managed,
     aws_service_discovery_service.redis
@@ -678,7 +678,12 @@ resource "aws_ecs_service" "backend" {
 
   deployment_minimum_healthy_percent = 0
   deployment_maximum_percent         = 200
-  depends_on = [aws_iam_role_policy_attachment.ecs_task_execution_managed]
+  wait_for_steady_state               = true
+  depends_on = [
+    aws_iam_role_policy_attachment.ecs_task_execution_managed,
+    aws_ecs_service.postgres,
+    aws_ecs_service.redis
+  ]
 }
 
 resource "aws_ecs_service" "chat" {
@@ -712,7 +717,13 @@ resource "aws_ecs_service" "chat" {
 
   deployment_minimum_healthy_percent = 0
   deployment_maximum_percent         = 200
-  depends_on = [aws_iam_role_policy_attachment.ecs_task_execution_managed]
+  wait_for_steady_state               = true
+  depends_on = [
+    aws_iam_role_policy_attachment.ecs_task_execution_managed,
+    aws_ecs_service.backend,
+    aws_ecs_service.mongodb,
+    aws_ecs_service.redis
+  ]
 }
 
 resource "aws_ecs_service" "frontend" {
@@ -744,8 +755,11 @@ resource "aws_ecs_service" "frontend" {
   deployment_maximum_percent         = 200
   health_check_grace_period_seconds  = 90
 
+  wait_for_steady_state = true
   depends_on = [
     aws_lb_listener.http,
-    aws_iam_role_policy_attachment.ecs_task_execution_managed
+    aws_iam_role_policy_attachment.ecs_task_execution_managed,
+    aws_ecs_service.backend,
+    aws_ecs_service.chat
   ]
 }
