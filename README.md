@@ -44,7 +44,7 @@ Terraform state and ECS task definitions contain the supplied values in plaintex
 
 1. Review and apply the Terraform plan to create the cluster, task definitions, Fargate services, Service Connect, Cloud Map, ALB listener and target group.
 2. Wait until the PostgreSQL, MongoDB and Redis services are running and healthy.
-3. Run the migration task once. It uses the private Cloud Map DNS name `postgres.devsync-ecs.practice.internal`.
+3. Run the migration task once. It uses the private Cloud Map DNS name `postgres.devsync-ecs-practice.internal`.
 4. Check the backend, chat and frontend services in the ECS console.
 5. Open the `frontend_url` Terraform output to test the application.
 
