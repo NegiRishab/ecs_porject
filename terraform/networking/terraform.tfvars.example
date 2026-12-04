@@ -2,6 +2,9 @@ aws_region   = "ap-southeast-2"
 project_name = "devsync-ecs"
 environment  = "practice"
 
+# Keep app services stopped until the one-time database migration has succeeded.
+enable_application_services = false
+
 vpc_cidr = "10.30.0.0/16"
 
 public_subnet_cidrs  = ["10.30.1.0/24", "10.30.2.0/24"]
