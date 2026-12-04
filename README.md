@@ -1,16 +1,22 @@
 # DevSync on Amazon ECS Fargate
 
-A hands-on AWS learning project that deploys the existing DevSync containers on Amazon ECS with AWS Fargate.
+A hands-on AWS learning project that runs the existing DevSync application and its supporting databases on Amazon ECS with AWS Fargate.
 
-## Architecture
+## Learning architecture
 
 - Internet-facing Application Load Balancer in public subnets.
-- Frontend, backend and chat run as ECS Fargate services in private subnets.
-- Migration is a one-time ECS task, not a continuously running service.
-- MongoDB and Redis remain on the separate database EC2 instance.
-- PostgreSQL remains on Amazon RDS.
-- Fargate tasks have no public IP; the NAT Gateway provides outbound access.
-- ECS Service Connect will provide private backend/chat service communication.
+- Frontend, backend, chat, PostgreSQL, MongoDB and Redis run as ECS Fargate services in private subnets.
+- Migration is a separate one-time ECS task.
+- Fargate tasks have no public IP; the NAT Gateway provides outbound access to pull container images and reach AWS APIs.
+- ECS Service Connect provides private service-to-service aliases such as `backend`, `chat`, `postgres`, `mongodb` and `redis`.
+- A private Cloud Map DNS namespace registers database services so the standalone migration task can resolve PostgreSQL without needing to run as an ECS service.
+- CloudWatch receives container logs.
+
+## Important learning-only storage warning
+
+PostgreSQL, MongoDB and Redis run inside Fargate tasks for this exercise. No EBS or EFS volume is attached. Their data is stored in the task's temporary storage and can be lost when a task is replaced or redeployed. Redis is deliberately configured without persistence.
+
+This is a disposable learning environment, not a production database architecture. Do not put important data into these containers.
 
 ## Existing application images
 
@@ -19,30 +25,56 @@ A hands-on AWS learning project that deploys the existing DevSync containers on 
 - `ankit42098/devsync-frontend` — Nginx frontend, TCP 8080
 - `ankit42098/devsync-backend-migrate` — one-time TypeORM migration
 
-No application code or image changes are planned.
+Database images:
+- `postgres:16-alpine`
+- `mongo:7`
+- `redis:7-alpine`
+
+No application code or existing application image changes are planned.
 
 ## Environment variables
 
-Put the application values in the local `terraform.tfvars` file under `terraform/networking`, using the `app_environment` map shown in `terraform.tfvars.example`. The real `terraform.tfvars` file is ignored by Git.
+Copy `terraform.tfvars.example` to `terraform.tfvars` under `terraform/networking` and replace the example credentials. The real `terraform.tfvars` file is ignored by Git.
 
-Terraform places the required variables directly into the ECS task definitions. It generates `FRONTEND_URL` and `PUBLIC_FRONTEND_URL` from the Terraform-managed ALB DNS name. It also builds the Redis and MongoDB connection URLs from the database host and credentials.
+Terraform generates the PostgreSQL, MongoDB and Redis connection URLs from the supplied credentials and internal service names. It also generates the public frontend URL from the ALB DNS name.
 
-**Important:** Terraform state and ECS task definitions will contain these values in plaintext. This is the deliberately simple learning setup requested for now; restrict access to state and AWS task definitions. We can move to a secret manager later.
+Terraform state and ECS task definitions contain the supplied values in plaintext. This is the deliberately simple learning setup requested for now; restrict access to Terraform state and ECS task definitions. Move credentials to a secret manager before any production use.
+
+## Deployment order
+
+1. Review and apply the Terraform plan to create the cluster, task definitions, Fargate services, Service Connect, Cloud Map, ALB listener and target group.
+2. Wait until the PostgreSQL, MongoDB and Redis services are running and healthy.
+3. Run the migration task once. It uses the private Cloud Map DNS name `postgres.devsync-ecs.practice.internal`.
+4. Check the backend, chat and frontend services in the ECS console.
+5. Open the `frontend_url` Terraform output to test the application.
+
+Example migration command (run from the AWS CLI after Terraform has been applied; substitute the output values):
+
+```bash
+aws ecs run-task \
+  --region ap-southeast-2 \
+  --cluster <ecs_cluster_name> \
+  --task-definition <migration_task_definition_arn> \
+  --launch-type FARGATE \
+  --network-configuration "awsvpcConfiguration={subnets=[<private_subnet_id_1>,<private_subnet_id_2>],securityGroups=[<ecs_tasks_security_group_id>],assignPublicIp=DISABLED}"
+```
+
+Wait for the task to stop and inspect its exit code and CloudWatch log stream. A successful migration container exit code is `0`.
 
 ## Current build status
 
-- [x] Terraform networking foundation created and applied
-- [x] ECS cluster and task execution role defined
-- [x] CloudWatch log groups and Service Connect namespace defined
-- [x] Backend, chat, frontend and migration task definitions defined
-- [x] Runtime environment variables configured directly in task definitions
-- [ ] Provide the RDS CA bundle inside backend and migration containers
-- [ ] Confirm frontend Nginx proxy routes and application health-check paths
-- [ ] Add ALB target groups/listener rules and Fargate ECS services
-- [ ] Configure Service Connect aliases for backend/chat communication
-- [ ] Add database EC2 and RDS ingress rules from the ECS task security group
-- [ ] Run migration task and validate the complete application
+- [x] Existing VPC, public/private subnets, IGW, NAT Gateway and ALB foundation retained
+- [x] ECS cluster and task execution role
+- [x] Task definitions for frontend, backend, chat, PostgreSQL, MongoDB, Redis and migration
+- [x] Fargate services for all six long-running workloads
+- [x] Service Connect aliases for internal service communication
+- [x] Private Cloud Map DNS registration for database services
+- [x] ALB listener and frontend IP target group
+- [x] CloudWatch log groups for all workloads
+- [ ] Review Terraform plan locally
+- [ ] Apply Terraform and verify all six services
+- [ ] Run the migration task and validate the application
 
 ## Region and cost
 
-The practice region is `ap-southeast-2` (Sydney). NAT Gateway, ALB, Fargate tasks, CloudWatch logs and other AWS resources can incur charges.
+The practice region is `ap-southeast-2` (Sydney). NAT Gateway, ALB, Fargate tasks, CloudWatch logs and other AWS resources can incur charges. Stop or scale down the services when not practicing.
