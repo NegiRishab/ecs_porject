@@ -8,13 +8,13 @@ A hands-on AWS learning project that runs the existing DevSync application and i
 - Frontend, backend, chat, PostgreSQL, MongoDB and Redis run as ECS Fargate services in private subnets.
 - Migration is a separate one-time ECS task.
 - Fargate tasks have no public IP; the NAT Gateway provides outbound access to pull container images and reach AWS APIs.
-- ECS Service Connect provides private service-to-service aliases such as `backend`, `chat`, `postgres`, `mongodb` and `redis`.
-- A private Cloud Map DNS namespace registers database services so the standalone migration task can resolve PostgreSQL without needing to run as an ECS service.
+- ECS Service Connect provides private service-to-service aliases for the frontend, backend and chat workloads (for example, `backend` and `chat`).
+- A private Cloud Map DNS namespace registers PostgreSQL, MongoDB and Redis so application services and the standalone migration task can resolve the database containers.
 - CloudWatch receives container logs.
 
 ## Important learning-only storage warning
 
-PostgreSQL, MongoDB and Redis run inside Fargate tasks for this exercise. No EBS or EFS volume is attached. Their data is stored in the task's temporary storage and can be lost when a task is replaced or redeployed. Redis is deliberately configured without persistence.
+PostgreSQL, MongoDB and Redis run inside Fargate tasks for this exercise. No EBS or EFS volume is attached. Their data is stored in the task's temporary storage and can be lost when a task is replaced or redeployed. Redis is deliberately configured without persistence. Frontend, backend and chat use Service Connect; the database services use private Cloud Map DNS to keep their task sizes smaller.
 
 This is a disposable learning environment, not a production database architecture. Do not put important data into these containers.
 
@@ -36,7 +36,7 @@ No application code or existing application image changes are planned.
 
 Copy `terraform.tfvars.example` to `terraform.tfvars` under `terraform/networking` and replace the example credentials. The real `terraform.tfvars` file is ignored by Git.
 
-Terraform generates the PostgreSQL, MongoDB and Redis connection URLs from the supplied credentials and internal service names. It also generates the public frontend URL from the ALB DNS name.
+Terraform generates the PostgreSQL, MongoDB and Redis connection URLs from the supplied credentials and private Cloud Map DNS names. It also generates the public frontend URL from the ALB DNS name.
 
 Terraform state and ECS task definitions contain the supplied values in plaintext. This is the deliberately simple learning setup requested for now; restrict access to Terraform state and ECS task definitions. Move credentials to a secret manager before any production use.
 
