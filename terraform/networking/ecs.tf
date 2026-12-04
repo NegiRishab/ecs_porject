@@ -630,7 +630,7 @@ resource "aws_ecs_service" "backend" {
   name             = "${local.ecs_name}-backend"
   cluster          = aws_ecs_cluster.main.id
   task_definition  = aws_ecs_task_definition.backend.arn
-  desired_count    = 1
+  desired_count   = var.enable_application_services ? 1 : 0
   launch_type      = "FARGATE"
   platform_version = "LATEST"
 
@@ -669,7 +669,7 @@ resource "aws_ecs_service" "chat" {
   name             = "${local.ecs_name}-chat"
   cluster          = aws_ecs_cluster.main.id
   task_definition  = aws_ecs_task_definition.chat.arn
-  desired_count    = 1
+  desired_count   = var.enable_application_services ? 1 : 0
   launch_type      = "FARGATE"
   platform_version = "LATEST"
 
@@ -709,7 +709,7 @@ resource "aws_ecs_service" "frontend" {
   name             = "${local.ecs_name}-frontend"
   cluster          = aws_ecs_cluster.main.id
   task_definition  = aws_ecs_task_definition.frontend.arn
-  desired_count    = 1
+  desired_count   = var.enable_application_services ? 1 : 0
   launch_type      = "FARGATE"
   platform_version = "LATEST"
 
