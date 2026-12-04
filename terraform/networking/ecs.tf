@@ -4,11 +4,11 @@ locals {
   # Backend and chat use Service Connect aliases; database endpoints use private Cloud Map DNS.
   redis_url = "redis://:${urlencode(var.app_environment["REDIS_PASSWORD"])}@redis.${local.ecs_name}.internal:6379"
   mongo_uri = "mongodb://${urlencode(var.app_environment["MONGO_ROOT_USERNAME"])}:${urlencode(var.app_environment["MONGO_ROOT_PASSWORD"])}@mongodb.${local.ecs_name}.internal:27017/devsync_chat?authSource=admin"
-  postgres_url = "postgresql://${urlencode(var.app_environment["POSTGRES_USER"])}:${urlencode(var.app_environment["POSTGRES_PASSWORD"])}@postgres.${local.ecs_name}.internal:5432/${var.app_environment["POSTGRES_DB"]}"
+  postgres_url = "postgresql://${urlencode(var.app_environment["POSTGRES_USER"])}:${urlencode(var.app_environment["POSTGRES_PASSWORD"])}@postgres.${local.ecs_name}.internal:5432/${var.app_environment["POSTGRES_DB"]}?sslmode=disable"
 
   # The standalone migration task is not launched as an ECS service, so it
   # uses the private Cloud Map DNS record rather than a Service Connect alias.
-  migration_postgres_url = "postgresql://${urlencode(var.app_environment["POSTGRES_USER"])}:${urlencode(var.app_environment["POSTGRES_PASSWORD"])}@postgres.${local.ecs_name}.internal:5432/${var.app_environment["POSTGRES_DB"]}"
+  migration_postgres_url = "postgresql://${urlencode(var.app_environment["POSTGRES_USER"])}:${urlencode(var.app_environment["POSTGRES_PASSWORD"])}@postgres.${local.ecs_name}.internal:5432/${var.app_environment["POSTGRES_DB"]}?sslmode=disable"
 
   backend_environment = merge({
     NODE_ENV                    = "production"
