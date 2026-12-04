@@ -22,38 +22,8 @@ variable "migration_image" {
   default     = "ankit42098/devsync-backend-migrate:sha-46986102dd729ae0fcc4950c74af4ddda67e118f-41198550343-1"
 }
 
-variable "backend_secret_parameter_arns" {
-  description = "SSM Parameter Store SecureString ARNs keyed by backend environment variable name. Values are references, never secret values."
-  type        = map(string)
-  default     = {}
-}
-
-variable "chat_secret_parameter_arns" {
-  description = "SSM Parameter Store SecureString ARNs keyed by chat environment variable name."
-  type        = map(string)
-  default     = {}
-}
-
-variable "migration_secret_parameter_arns" {
-  description = "SSM Parameter Store SecureString ARNs keyed by migration environment variable name."
-  type        = map(string)
-  default     = {}
-}
-
 variable "log_retention_days" {
   description = "CloudWatch log retention period."
   type        = number
   default     = 14
-}
-
-variable "cloudinary_cloud_name" {
-  description = "Non-secret Cloudinary cloud name passed to the backend."
-  type        = string
-  default     = ""
-}
-
-variable "elastic_email_from" {
-  description = "Verified Elastic Email sender address passed to the backend."
-  type        = string
-  default     = ""
 }
