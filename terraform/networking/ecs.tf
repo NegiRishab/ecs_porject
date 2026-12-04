@@ -117,7 +117,9 @@ resource "aws_ecs_task_definition" "backend" {
       { name = "FRONTEND_URL", value = "http://${aws_lb.main.dns_name}" },
       { name = "PUBLIC_FRONTEND_URL", value = "http://${aws_lb.main.dns_name}" },
       { name = "JWT_EXPIRES_IN_HOURS", value = "24" },
-      { name = "JWT_REFRESH_EXPIRES_IN_DAYS", value = "7" }
+      { name = "JWT_REFRESH_EXPIRES_IN_DAYS", value = "7" },
+      { name = "CLOUDINARY_CLOUD_NAME", value = var.cloudinary_cloud_name },
+      { name = "ELASTIC_EMAIL_FROM", value = var.elastic_email_from }
     ]
     secrets = [
       for key, value in var.backend_secret_parameter_arns : {
@@ -135,7 +137,10 @@ resource "aws_ecs_task_definition" "backend" {
     }
   }])
 
-  depends_on = [aws_iam_role_policy_attachment.ecs_task_execution_managed]
+  depends_on = [
+    aws_iam_role_policy_attachment.ecs_task_execution_managed,
+    aws_iam_role_policy.ecs_read_app_parameters
+  ]
 }
 
 resource "aws_ecs_task_definition" "chat" {
@@ -184,7 +189,10 @@ resource "aws_ecs_task_definition" "chat" {
     }
   }])
 
-  depends_on = [aws_iam_role_policy_attachment.ecs_task_execution_managed]
+  depends_on = [
+    aws_iam_role_policy_attachment.ecs_task_execution_managed,
+    aws_iam_role_policy.ecs_read_app_parameters
+  ]
 }
 
 resource "aws_ecs_task_definition" "frontend" {
@@ -221,7 +229,10 @@ resource "aws_ecs_task_definition" "frontend" {
     }
   }])
 
-  depends_on = [aws_iam_role_policy_attachment.ecs_task_execution_managed]
+  depends_on = [
+    aws_iam_role_policy_attachment.ecs_task_execution_managed,
+    aws_iam_role_policy.ecs_read_app_parameters
+  ]
 }
 
 resource "aws_ecs_task_definition" "migration" {
