@@ -45,3 +45,15 @@ variable "log_retention_days" {
   type        = number
   default     = 14
 }
+
+variable "cloudinary_cloud_name" {
+  description = "Non-secret Cloudinary cloud name passed to the backend."
+  type        = string
+  default     = ""
+}
+
+variable "elastic_email_from" {
+  description = "Verified Elastic Email sender address passed to the backend."
+  type        = string
+  default     = ""
+}
