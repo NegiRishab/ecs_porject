@@ -48,3 +48,9 @@ variable "log_retention_days" {
   type        = number
   default     = 14
 }
+
+variable "enable_application_services" {
+  description = "Start backend, chat and frontend only after the one-time database migration has completed."
+  type        = bool
+  default     = false
+}
